@@ -49,6 +49,7 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.Preference.OnPreferenceChangeListener;
 import androidx.preference.PreferenceScreen;
 import androidx.preference.SeekBarPreference;
+import androidx.preference.TwoStatePreference;
 
 import android.provider.Settings;
 import android.text.method.LinkMovementMethod;
@@ -75,8 +76,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringWriter;
 import java.io.PrintWriter;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -212,21 +211,16 @@ public class LoriePreferences extends AppCompatActivity implements PreferenceFra
         private String exportPresetJson;
 
         private final Runnable updateLayout = this::updatePreferencesLayout;
-        private static final Method onSetInitialValue;
-        static {
-            try {
-                //noinspection JavaReflectionMemberAccess
-                onSetInitialValue = Preference.class.getMethod("onSetInitialValue", boolean.class, Object.class);
-            } catch (NoSuchMethodException e) {
-                throw new RuntimeException(e);
-            }
-        }
-
-        void onSetInitialValue(Preference p) {
-            try {
-                onSetInitialValue.invoke(p, false, null);
-            } catch (IllegalAccessException | InvocationTargetException e) {
-                throw new RuntimeException(e);
+        // Refresh visible controls through their public APIs after external preference changes.
+        private void refreshPreference(Preference preference, PrefsProto.Preference stored) {
+            if (preference instanceof TwoStatePreference && stored.type == boolean.class) {
+                ((TwoStatePreference) preference).setChecked(stored.asBoolean().get());
+            } else if (preference instanceof ListPreference && stored.type == String[].class) {
+                ((ListPreference) preference).setValue(stored.asList().get());
+            } else if (preference instanceof SeekBarPreference && stored.type == int.class) {
+                ((SeekBarPreference) preference).setValue(stored.asInt().get());
+            } else if (preference instanceof EditTextPreference && stored.type == String.class) {
+                ((EditTextPreference) preference).setText(stored.asString().get());
             }
         }
 
@@ -637,7 +631,7 @@ public class LoriePreferences extends AppCompatActivity implements PreferenceFra
             for (String key : prefs.keys.keySet()) {
                 Preference p = findPreference(key);
                 if (p != null)
-                    onSetInitialValue(p);
+                    refreshPreference(p, prefs.keys.get(key));
             }
 
             String displayResMode = prefs.displayResolutionMode.get();

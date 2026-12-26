@@ -20,6 +20,7 @@ import android.graphics.PointF;
 import android.hardware.display.DisplayManager;
 import android.hardware.input.InputManager;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.os.Build;
 import android.util.DisplayMetrics;
 import android.view.Display;
@@ -147,6 +148,8 @@ public class TouchInputHandler {
     private boolean mIsDoubleTapHold;
     /** True after tap-hold scrolling released the held button for the current gesture. */
     private boolean mScrollHoldReleased;
+    // When hold-to-scroll is enabled, wait for release before sending a right click.
+    private boolean mPendingHoldRightClick;
     private static DisplayManager mDisplayManager;
     private static int mDisplayRotation;
     private static final DisplayManager.DisplayListener mDisplayListener = new DisplayManager.DisplayListener() {
@@ -332,6 +335,7 @@ public class TouchInputHandler {
                 mIsLongPressHold = false;
                 mIsDoubleTapHold = false;
                 mScrollHoldReleased = false;
+                mPendingHoldRightClick = false;
             }
 
             // Give the underlying input strategy a chance to observe the current motion event before
@@ -341,6 +345,13 @@ public class TouchInputHandler {
                 mInjector.sendTouchEvent(event, mRenderData);
             else
                 mInputStrategy.onMotionEvent(event);
+
+            if (event.getActionMasked() == MotionEvent.ACTION_UP && mPendingHoldRightClick) {
+                mPendingHoldRightClick = false;
+                mInputStrategy.onTap(InputStub.BUTTON_RIGHT);
+            } else if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                mPendingHoldRightClick = false;
+            }
 
             // Avoid short-circuit logic evaluation - ensure all gesture detectors see all events so
             // that they generate correct notifications.
@@ -642,6 +653,10 @@ public class TouchInputHandler {
      * @noinspection NullableProblems */
     private class GestureListener extends GestureDetector.SimpleOnGestureListener
             implements TapGestureDetector.OnTapListener {
+        private float mLastLeftTapX;
+        private float mLastLeftTapY;
+        private long mLastLeftTapTime;
+
         private final Handler mGestureListenerHandler = new Handler(msg -> {
             if (msg.what == InputStub.BUTTON_LEFT)
                 mInputStrategy.onTap(InputStub.BUTTON_LEFT);
@@ -653,6 +668,7 @@ public class TouchInputHandler {
          */
         @Override
         public boolean onScroll(MotionEvent e1, MotionEvent e2, float distanceX, float distanceY) {
+            mLastLeftTapTime = 0;
             int pointerCount = e2.getPointerCount();
 
             // For captured touchpad pointer:
@@ -708,6 +724,7 @@ public class TouchInputHandler {
             // keep working untouched. Same distance convention as two-finger
             // scroll; invert flag negates both; speed slider scales both.
             if (mIsLongPressHold && (mInjector.holdToScrollVertical || mInjector.holdToScrollHorizontal)) {
+                mPendingHoldRightClick = false;
                 float scrollX = mInjector.holdToScrollHorizontal ? distanceX : 0;
                 float scrollY = mInjector.holdToScrollVertical ? distanceY : 0;
                 if (mInjector.invertHoldToScroll) {
@@ -764,6 +781,27 @@ public class TouchInputHandler {
                 if (screenPointLiesOutsideImageBoundary(x, y))
                     return;
 
+                if (mInjector.doubleTapToLeftClick
+                        && mInputStrategy instanceof InputStrategyInterface.SimulatedTouchInputStrategy
+                        && button == InputStub.BUTTON_LEFT) {
+                    long now = SystemClock.uptimeMillis();
+                    int slop = ViewConfiguration.get(mActivity).getScaledDoubleTapSlop();
+                    float dx = x - mLastLeftTapX;
+                    float dy = y - mLastLeftTapY;
+                    if (mLastLeftTapTime != 0 && now - mLastLeftTapTime <= ViewConfiguration.getDoubleTapTimeout()
+                            && dx * dx + dy * dy <= slop * slop) {
+                        // Move directly to the first position before sending the second click.
+                        x = mLastLeftTapX;
+                        y = mLastLeftTapY;
+                        mLastLeftTapTime = 0;
+                    } else {
+                        mLastLeftTapX = x;
+                        mLastLeftTapY = y;
+                        mLastLeftTapTime = now;
+                    }
+                } else {
+                    mLastLeftTapTime = 0;
+                }
                 moveCursorToScreenPoint(x, y);
             }
 
@@ -776,11 +814,17 @@ public class TouchInputHandler {
 
         private float mLastFocusX;
         private float mLastFocusY;
+        private float mSecondTapDownX;
+        private float mSecondTapDownY;
+        private boolean mSecondTapMoving;
         @Override
         public boolean onDoubleTapEvent(MotionEvent e) {
             if (e.getPointerCount() == 1) {
                 switch(e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        mSecondTapDownX = e.getX();
+                        mSecondTapDownY = e.getY();
+                        mSecondTapMoving = false;
                         if (mInjector.doubleTapToLeftClick && mInjector.tapToMove
                                 && mInputStrategy instanceof InputStrategyInterface.TrackpadInputStrategy) {
                             // Deliver the first click before holding the second button for a possible drag.
@@ -795,7 +839,17 @@ public class TouchInputHandler {
                         }
                         break;
                     case MotionEvent.ACTION_MOVE:
-                        onScroll(null, e, mLastFocusX - e.getX(), mLastFocusY - e.getY());
+                        // Ignore finger jitter during a double-tap so the second click stays
+                        // at the first click's position. Only move after a real drag starts.
+                        float dx = e.getX() - mSecondTapDownX;
+                        float dy = e.getY() - mSecondTapDownY;
+                        int slop = ViewConfiguration.get(mActivity).getScaledTouchSlop();
+                        if (mSecondTapMoving || dx * dx + dy * dy > slop * slop) {
+                            mSecondTapMoving = true;
+                            onScroll(null, e, mLastFocusX - e.getX(), mLastFocusY - e.getY());
+                        } else {
+                            return true;
+                        }
                         break;
                 }
 
@@ -809,6 +863,7 @@ public class TouchInputHandler {
         /** Called when a long-press is triggered for one or more fingers. */
         @Override
         public void onLongPress(int pointerCount, float x, float y) {
+            mLastLeftTapTime = 0;
             if (mIsDoubleTapHold)
                 return;
             int button = pointerCount == 1 && mInjector.holdToRightClick
@@ -823,8 +878,14 @@ public class TouchInputHandler {
                 moveCursorToScreenPoint(x, y);
             }
 
-            // A single-finger right click must also work with tap-to-move enabled.
-            if (mInputStrategy.onPressAndHold(button, pointerCount == 1 && mInjector.holdToRightClick)) {
+            boolean rightHold = pointerCount == 1 && mInjector.holdToRightClick;
+            boolean canScroll = pointerCount == 1
+                    && (mInjector.holdToScrollVertical || mInjector.holdToScrollHorizontal);
+            if (rightHold && canScroll) {
+                // A stationary hold becomes a right click on release. Movement scrolls
+                // without ever pressing the right button.
+                mPendingHoldRightClick = true;
+            } else if (mInputStrategy.onPressAndHold(button, rightHold)) {
                 mIsDragging = true;
             }
             // Arm tap-hold scrolling independently of the button hold so it also works

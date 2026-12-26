@@ -10,7 +10,7 @@ on:
       release_tag:
         description: 'New tag for the prerelease'
         type: string
-        default: '1.03.01-extra-pointer-gestures'
+        default: '1.03.01-extra-pointer-gestures-2'
   push:
     branches:
       - master
@@ -160,4 +160,4 @@ jobs:
         gh release create "$RELEASE_TAG" "${apks[@]}" \
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
           --title "Termux X11 Extra $RELEASE_TAG" --prerelease \
-          --notes "Release APKs with double-tap left double-click and hold right-click. Signed with the repository's untrusted test key."
+          --notes "Fixes double-tap positioning, preferences opening, and hold-to-scroll interaction. Signed with the repository's untrusted test key."
