@@ -2,6 +2,15 @@ name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Build release APKs and publish a GitHub prerelease'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'New tag for the prerelease'
+        type: string
+        default: '1.03.01-extra-pointer-gestures'
   push:
     branches:
       - master
@@ -20,6 +29,7 @@ permissions:
   
 jobs:
   build:
+    if: ${{ !inputs.publish_release }}
     name: "Build"
     runs-on: ubuntu-latest
     steps:
@@ -113,3 +123,41 @@ jobs:
           ./app/build/outputs/apk/debug/app-*-debug.apk
           ./app/build/outputs/apk/debug/termux-x11-*-all.deb
           ./app/build/outputs/apk/debug/termux-x11-*-any.pkg.tar.xz
+
+  release:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+    name: "Build and publish release APKs"
+    runs-on: ubuntu-latest
+    steps:
+    - name: Clone repository
+      uses: actions/checkout@v6
+      with:
+        submodules: recursive
+        fetch-depth: 1
+    - name: Validate Gradle wrapper
+      uses: gradle/actions/wrapper-validation@v5
+    - name: Java setup
+      uses: actions/setup-java@v5
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+    - name: Build release APKs
+      run: ./gradlew assembleRelease -PuseRepositoryReleaseKey
+    - name: Publish GitHub prerelease
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        RELEASE_TAG: ${{ inputs.release_tag }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        git check-ref-format "refs/tags/$RELEASE_TAG"
+        shopt -s nullglob
+        apks=(app/build/outputs/apk/release/*.apk)
+        if (( ${#apks[@]} != 5 )); then
+          echo "Expected five release APKs, found ${#apks[@]}" >&2
+          exit 1
+        fi
+        gh release create "$RELEASE_TAG" "${apks[@]}" \
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          --title "Termux X11 Extra $RELEASE_TAG" --prerelease \
+          --notes "Release APKs with double-tap left double-click and hold right-click. Signed with the repository's untrusted test key."

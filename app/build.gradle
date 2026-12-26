@@ -37,6 +37,13 @@ android {
     packagingOptions.jniLibs.useLegacyPackaging false
     buildFeatures.aidl true
     buildFeatures.buildConfig true
+    // GitHub release builds can opt into the repository's untrusted test key.
+    // Production distributions should supply their own signing configuration.
+    if (project.hasProperty('useRepositoryReleaseKey')) {
+        buildTypes.release {
+            signingConfig signingConfigs.debug
+        }
+    }
     buildTypes.debug {
         signingConfig signingConfigs.debug
         postprocessing {
