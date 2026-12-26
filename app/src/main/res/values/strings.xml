@@ -72,6 +72,10 @@ See <b>wiki.md</b> in the repository for the full reference.</string>
     <string name="lorie_pref_pointerCapture_summary">Intercept all hardware pointer events. Pointer is back to Android after pressing Escape key.</string>
     <string name="lorie_pref_transformCapturedPointer">Transform captured pointer movements</string>
     <string name="lorie_pref_capturedPointerSpeedFactor">Captured pointer speed factor, %</string>
+    <string name="lorie_pref_doubleTapToLeftClick">Double-tap for left double-click</string>
+    <string name="lorie_pref_doubleTapToLeftClick_summary">Double-tap to send two left mouse clicks at the same position</string>
+    <string name="lorie_pref_holdToRightClick">Hold for right click</string>
+    <string name="lorie_pref_holdToRightClick_summary">Touch and hold with one finger to press the right mouse button</string>
     <string name="lorie_pref_tapToMove">Enable tap-to-move for touchpads</string>
     <string name="lorie_pref_holdToScrollVertical">Tap-hold to scroll up/down</string>
     <string name="lorie_pref_holdToScrollVertical_summary">Tap and hold, then move up or down to scroll vertically</string>

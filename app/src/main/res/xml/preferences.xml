@@ -145,6 +145,16 @@
             app:showSeekBarValue="true"
             app:updatesContinuously="true" />
         <SwitchPreferenceCompat
+            app:key="doubleTapToLeftClick"
+            app:title="@string/lorie_pref_doubleTapToLeftClick"
+            app:summary="@string/lorie_pref_doubleTapToLeftClick_summary"
+            app:defaultValue="true" />
+        <SwitchPreferenceCompat
+            app:key="holdToRightClick"
+            app:title="@string/lorie_pref_holdToRightClick"
+            app:summary="@string/lorie_pref_holdToRightClick_summary"
+            app:defaultValue="true" />
+        <SwitchPreferenceCompat
             app:key="tapToMove"
             app:title="@string/lorie_pref_tapToMove"
             app:defaultValue="false" />

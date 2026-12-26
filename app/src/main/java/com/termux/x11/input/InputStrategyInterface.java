@@ -143,7 +143,10 @@ public interface InputStrategyInterface {
                 // squirrel away the time and coordinates of each single tap and if we detect the user
                 // attempting a double tap, we use the original event's location for that second tap.
                 long tapInterval = SystemClock.uptimeMillis() - mLastTapTimeInMs;
-                if (isDoubleTap(currentTapPoint.x, currentTapPoint.y, tapInterval)) {
+                if (mInjector.doubleTapToLeftClick && isDoubleTap(currentTapPoint.x, currentTapPoint.y, tapInterval)) {
+                    // Keep both clicks at the first tap's position for X11 double-click detection.
+                    mRenderData.setCursorPosition(mLastTapPoint.x, mLastTapPoint.y);
+                    mInjector.sendCursorMove(mLastTapPoint.x, mLastTapPoint.y, false);
                     mLastTapPoint = null;
                     mLastTapTimeInMs = 0;
                 } else {
@@ -180,7 +183,8 @@ public interface InputStrategyInterface {
 
         @Override
         public void onMotionEvent(MotionEvent event) {
-            if (event.getActionMasked() == MotionEvent.ACTION_UP && mHeldButton != InputStub.BUTTON_UNDEFINED) {
+            if ((event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)
+                    && mHeldButton != InputStub.BUTTON_UNDEFINED) {
                 mInjector.sendMouseUp(mHeldButton, false);
                 mHeldButton = InputStub.BUTTON_UNDEFINED;
             }
@@ -249,7 +253,8 @@ public interface InputStrategyInterface {
 
         @Override
         public void onMotionEvent(MotionEvent event) {
-            if (event.getActionMasked() == MotionEvent.ACTION_UP && mHeldButton != InputStub.BUTTON_UNDEFINED) {
+            if ((event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)
+                    && mHeldButton != InputStub.BUTTON_UNDEFINED) {
                 mInjector.sendMouseUp(mHeldButton, true);
                 mHeldButton = InputStub.BUTTON_UNDEFINED;
             }
