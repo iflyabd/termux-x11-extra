@@ -149,6 +149,16 @@
             app:title="@string/lorie_pref_doubleTapToLeftClick"
             app:summary="@string/lorie_pref_doubleTapToLeftClick_summary"
             app:defaultValue="true" />
+        <SeekBarPreference
+            app:key="doubleTapTimeoutMs"
+            app:title="@string/lorie_pref_doubleTapTimeoutMs"
+            app:summary="@string/lorie_pref_doubleTapTimeoutMs_summary"
+            app:defaultValue="400"
+            app:min="200"
+            android:max="700"
+            app:seekBarIncrement="50"
+            app:showSeekBarValue="true"
+            app:updatesContinuously="true" />
         <SwitchPreferenceCompat
             app:key="holdToRightClick"
             app:title="@string/lorie_pref_holdToRightClick"

@@ -33,6 +33,12 @@ public class TapPairDetectorTest {
         assertFalse(detector.takeSecondTap(200, 20, 30, true, 300, 8));
     }
 
+    @Test public void secondTouchMustMoveBeyondSlopToStartDragging() {
+        assertFalse(TapPairDetector.movedBeyondSlop(10, 10, 13, 14, 5));
+        assertTrue(TapPairDetector.movedBeyondSlop(10, 10, 16, 10, 5));
+        assertTrue(TapPairDetector.movedBeyondSlop(10, 10, 10, 4, 5));
+    }
+
     @Test public void rejectsMissingOrOutOfOrderEvents() {
         assertFalse(detector.takeSecondTap(0, 0, 0, true, 300, 8));
         detector.recordTap(100, 20, 30);

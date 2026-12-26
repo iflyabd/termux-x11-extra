@@ -152,7 +152,7 @@ Just press "Back" button.
 In **Preferences → Pointer**, choose Trackpad or Simulated touchscreen for mouse gestures. Direct touch sends native X11 touch events to the application.
 
 * Tap for a left click. Double-tap for a left double-click.
-* Double-tap and keep the second tap down, then move to drag. Release to drop.
+* Double-tap and keep the second tap down, then move to drag. Release to drop. The app waits for the second touch to move or be released before sending a double-click. Single clicks wait for the double-tap window, which can be adjusted with **Double-tap interval (ms)** in Pointer preferences.
 * Hold one finger for a right click. With hold-to-scroll enabled, a stationary hold sends the right click on release.
 * Enable **Tap-hold to scroll up/down** or **Tap-hold to scroll left/right**, then hold and move along the enabled axis. Both axes can be enabled together. The invert and speed controls apply to both.
 * Tap with two fingers for a right click or three fingers for a middle click.

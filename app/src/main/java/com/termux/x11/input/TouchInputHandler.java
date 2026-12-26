@@ -316,13 +316,17 @@ public class TouchInputHandler {
             setCapturingEnabled(true);
 
         if (event.getToolType(event.getActionIndex()) == MotionEvent.TOOL_TYPE_STYLUS
-                || event.getToolType(event.getActionIndex()) == MotionEvent.TOOL_TYPE_ERASER)
+                || event.getToolType(event.getActionIndex()) == MotionEvent.TOOL_TYPE_ERASER) {
+            mGestureListener.clearTapPair();
             return mStylusListener.onTouch(event);
+        }
 
         if (!isDexEvent(event) && (event.getToolType(event.getActionIndex()) == MotionEvent.TOOL_TYPE_MOUSE
                 || (event.getSource() & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE)
-                || (event.getSource() & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE)
+                || (event.getSource() & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE) {
+            mGestureListener.clearTapPair();
             return mHMListener.onTouch(view, event);
+        }
 
         if (event.getToolType(event.getActionIndex()) == MotionEvent.TOOL_TYPE_FINGER) {
             // Dex touchpad (in non-captured mode) sends events as finger, but it should be considered as a mouse.
@@ -331,6 +335,9 @@ public class TouchInputHandler {
 
             // Reset before the detectors see DOWN, since a double-tap can start a drag here.
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                if (mIsDragging)
+                    mInputStrategy.onHoldRelease();
+                mGestureListener.cancelSecondTap();
                 mSuppressCursorMovement = false;
                 mSwipeCompleted = false;
                 mIsDragging = false;
@@ -348,6 +355,8 @@ public class TouchInputHandler {
                 if (currentBS != 0) {
                     mTouchpadButtonGesture = true;
                     mGestureListener.clearTapPair();
+                    mGestureListener.cancelSecondTap();
+                    mIsDoubleTapHold = false;
                     if (mIsDragging) {
                         mInputStrategy.onHoldRelease();
                         mIsDragging = false;
@@ -364,6 +373,8 @@ public class TouchInputHandler {
 
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN && !mTouchpadButtonGesture)
                 mGestureListener.onTouchDown(event);
+            else
+                mGestureListener.onTouchMotion(event);
             if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
                 mGestureListener.clearTapPair();
                 if (mIsDragging)
@@ -485,8 +496,16 @@ public class TouchInputHandler {
     }
 
     public void reloadPreferences(Prefs p) {
+        mGestureListener.clearTapPair();
+        mGestureListener.cancelSecondTap();
+        if (mIsDragging)
+            mInputStrategy.onHoldRelease();
+        mIsDragging = false;
+        mIsDoubleTapHold = false;
+        mPendingHoldButton = InputStub.BUTTON_UNDEFINED;
         setInputMode(Integer.parseInt(p.touchMode.get()));
         mInjector.doubleTapToLeftClick = p.doubleTapToLeftClick.get();
+        mInjector.doubleTapTimeoutMs = p.doubleTapTimeoutMs.get();
         mInjector.holdToRightClick = p.holdToRightClick.get();
         mInjector.tapToMove = p.tapToMove.get();
         mInjector.holdToScrollVertical = p.holdToScrollVertical.get();
@@ -689,34 +708,126 @@ public class TouchInputHandler {
     private class GestureListener extends GestureDetector.SimpleOnGestureListener
             implements TapGestureDetector.OnTapListener {
         private final TapPairDetector mTapPair = new TapPairDetector();
+        private final Handler mTapHandler = new Handler();
         private long mEventTime;
+        private boolean mSingleClickPending;
+        private boolean mSecondTapPending;
+        private boolean mSecondClickPending;
+        private float mPairX, mPairY, mSecondDownX, mSecondDownY;
+        private InputStrategyInterface mClickStrategy;
+        private final Runnable mSendSingleClick = this::flushSingleClick;
+        private final Runnable mSendSecondClick = this::flushSecondClick;
+        private final Runnable mStartDrag = this::startSecondTapDrag;
 
         void setEventTime(long eventTime) {
             mEventTime = eventTime;
         }
 
+        private void positionAtPair() {
+            if (mClickStrategy instanceof InputStrategyInterface.SimulatedTouchInputStrategy)
+                moveCursorToScreenPoint(mPairX, mPairY);
+        }
+
+        private void flushSingleClick() {
+            if (!mSingleClickPending)
+                return;
+            mTapHandler.removeCallbacks(mSendSingleClick);
+            mSingleClickPending = false;
+            mTapPair.clear();
+            if (mInputStrategy == mClickStrategy) {
+                positionAtPair();
+                mClickStrategy.onTap(InputStub.BUTTON_LEFT);
+            }
+        }
+
+        private void flushSecondClick() {
+            if (!mSecondClickPending)
+                return;
+            mTapHandler.removeCallbacks(mSendSecondClick);
+            mSecondClickPending = false;
+            if (mInputStrategy == mClickStrategy) {
+                positionAtPair();
+                mClickStrategy.onTap(InputStub.BUTTON_LEFT);
+            }
+        }
+
         void clearTapPair() {
+            flushSingleClick();
+            flushSecondClick();
             mTapPair.clear();
         }
 
+        void cancelSecondTap() {
+            mTapHandler.removeCallbacks(mStartDrag);
+            mSecondTapPending = false;
+        }
+
         void onTouchDown(MotionEvent event) {
+            flushSecondClick();
             if (!mInjector.doubleTapToLeftClick || mInputStrategy instanceof InputStrategyInterface.NullInputStrategy) {
                 clearTapPair();
                 return;
             }
             boolean trackpad = mInputStrategy instanceof InputStrategyInterface.TrackpadInputStrategy;
             int slop = ViewConfiguration.get(mActivity).getScaledDoubleTapSlop();
-            if (!mTapPair.takeSecondTap(event.getEventTime(), event.getX(), event.getY(),
-                    trackpad, ViewConfiguration.getDoubleTapTimeout(), slop))
+            boolean paired = mTapPair.takeSecondTap(event.getEventTime(), event.getX(), event.getY(),
+                    trackpad, mInjector.doubleTapTimeoutMs, slop);
+            if (!paired || !mSingleClickPending) {
+                flushSingleClick();
                 return;
+            }
 
-            // The first click has already been sent. Keep the second press held
-            // until UP so moving on the second tap also supports dragging.
-            if (!trackpad)
-                moveCursorToScreenPoint(mTapPair.lastX(), mTapPair.lastY());
-            if (mInputStrategy.onPressAndHold(InputStub.BUTTON_LEFT, true)) {
+            // Keep the first click private until the second touch is classified.
+            // A drag must reach X11 as one press, without an earlier click.
+            mTapHandler.removeCallbacks(mSendSingleClick);
+            mSingleClickPending = false;
+            mSecondTapPending = true;
+            mIsDoubleTapHold = true;
+            mSecondDownX = event.getX();
+            mSecondDownY = event.getY();
+            mTapHandler.postAtTime(mStartDrag, event.getEventTime() + ViewConfiguration.getLongPressTimeout());
+        }
+
+        private void startSecondTapDrag() {
+            if (!mSecondTapPending)
+                return;
+            cancelSecondTap();
+            positionAtPair();
+            if (mInputStrategy == mClickStrategy && mInputStrategy.onPressAndHold(InputStub.BUTTON_LEFT, true))
                 mIsDragging = true;
-                mIsDoubleTapHold = true;
+        }
+
+        void onTouchMotion(MotionEvent event) {
+            if (!mSecondTapPending)
+                return;
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    int slop = ViewConfiguration.get(mActivity).getScaledTouchSlop();
+                    if (TapPairDetector.movedBeyondSlop(mSecondDownX, mSecondDownY, event.getX(), event.getY(), slop)) {
+                        startSecondTapDrag();
+                        if (mInputStrategy instanceof InputStrategyInterface.SimulatedTouchInputStrategy)
+                            moveCursorToScreenPoint(event.getX(), event.getY());
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                    cancelSecondTap();
+                    if (event.getEventTime() - event.getDownTime() >= ViewConfiguration.getLongPressTimeout()) {
+                        positionAtPair();
+                        if (mInputStrategy == mClickStrategy)
+                            mClickStrategy.onTap(InputStub.BUTTON_LEFT);
+                    } else {
+                        positionAtPair();
+                        if (mInputStrategy == mClickStrategy) {
+                            mClickStrategy.onTap(InputStub.BUTTON_LEFT);
+                            mSecondClickPending = true;
+                            mTapHandler.postDelayed(mSendSecondClick, 50);
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    cancelSecondTap();
+                    break;
             }
         }
 
@@ -839,11 +950,18 @@ public class TouchInputHandler {
                 moveCursorToScreenPoint(x, y);
             }
 
-            mInputStrategy.onTap(button);
-            if (mInjector.doubleTapToLeftClick && button == InputStub.BUTTON_LEFT)
-                mTapPair.recordTap(mEventTime, x, y);
-            else
+            if (mInjector.doubleTapToLeftClick && button == InputStub.BUTTON_LEFT) {
                 clearTapPair();
+                mClickStrategy = mInputStrategy;
+                mPairX = x;
+                mPairY = y;
+                mTapPair.recordTap(mEventTime, x, y);
+                mSingleClickPending = true;
+                mTapHandler.postAtTime(mSendSingleClick, mEventTime + mInjector.doubleTapTimeoutMs);
+            } else {
+                clearTapPair();
+                mInputStrategy.onTap(button);
+            }
         }
 
         private float mLastFocusX;

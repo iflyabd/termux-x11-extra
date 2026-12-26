@@ -32,6 +32,7 @@ public final class InputEventSender {
     private final InputStub mInjector;
 
     public boolean doubleTapToLeftClick = true;
+    public int doubleTapTimeoutMs = 400;
     public boolean holdToRightClick = true;
     public boolean tapToMove = false;
     public boolean holdToScrollVertical = false;

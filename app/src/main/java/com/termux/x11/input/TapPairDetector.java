@@ -22,6 +22,12 @@ final class TapPairDetector {
         return matches;
     }
 
+    static boolean movedBeyondSlop(float startX, float startY, float x, float y, int slop) {
+        float dx = x - startX;
+        float dy = y - startY;
+        return dx * dx + dy * dy > (float) slop * slop;
+    }
+
     void clear() {
         lastTime = -1;
     }

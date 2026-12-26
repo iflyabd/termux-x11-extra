@@ -74,6 +74,8 @@ See <b>wiki.md</b> in the repository for the full reference.</string>
     <string name="lorie_pref_capturedPointerSpeedFactor">Captured pointer speed factor, %</string>
     <string name="lorie_pref_doubleTapToLeftClick">Double-tap for left double-click</string>
     <string name="lorie_pref_doubleTapToLeftClick_summary">Double-tap to send two left mouse clicks at the same position</string>
+    <string name="lorie_pref_doubleTapTimeoutMs">Double-tap interval (ms)</string>
+    <string name="lorie_pref_doubleTapTimeoutMs_summary">Time to start the second tap. Single clicks wait for this interval.</string>
     <string name="lorie_pref_holdToRightClick">Hold for right click</string>
     <string name="lorie_pref_holdToRightClick_summary">Hold and release for a right click. When hold-to-scroll is enabled, moving scrolls instead.</string>
     <string name="lorie_pref_tapToMove">Enable tap-to-move for touchpads</string>
