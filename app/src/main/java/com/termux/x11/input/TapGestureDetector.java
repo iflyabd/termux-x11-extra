@@ -138,7 +138,7 @@ public class TapGestureDetector {
                 break;
 
             case MotionEvent.ACTION_CANCEL:
-                cancelLongTouchNotification();
+                reset();
                 break;
 
             default:
@@ -204,6 +204,7 @@ public class TapGestureDetector {
         cancelLongTouchNotification();
         mPointerCount = 0;
         mInitialPositions.clear();
+        mInitialPoint = null;
         mTapCancelled = false;
     }
 

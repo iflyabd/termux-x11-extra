@@ -148,25 +148,20 @@ The extra keys bar is configured with JSON in **Preferences → Extra keys → E
 Just press "Back" button.
 
 ## Touch gestures
-### Touchpad emulation mode.
-In touchpad emulation mode you can use the following gestures:
-* Tap for click
-* Double tap for double click
-* Two-finger tap for right click
-* Three-finger tap for middle click
-* Two-finger vertical swipe for vertical scroll
-* Two-finger horizontal swipe for horizontal scroll
-* Three-finger swipe down to show-hide additional keys bar.
-### Simulated touchscreen mode.
-In simulated touchscreen mode you can use the following gestures:
-* Single tap for left button click.
-* Long tap for mouse holding.
-* Double tap for double click
-* Two-finger tap for right click
-* Three-finger tap for middle click
-* Two-finger vertical swipe for vertical scroll
-* Two-finger horizontal swipe for horizontal scroll
-* Three-finger swipe down to show-hide additional keys bar.
+
+In **Preferences → Pointer**, choose Trackpad or Simulated touchscreen for mouse gestures. Direct touch sends native X11 touch events to the application.
+
+* Tap for a left click. Double-tap for a left double-click.
+* Double-tap and keep the second tap down, then move to drag. Release to drop.
+* Hold one finger for a right click. With hold-to-scroll enabled, a stationary hold sends the right click on release.
+* Enable **Tap-hold to scroll up/down** or **Tap-hold to scroll left/right**, then hold and move along the enabled axis. Both axes can be enabled together. The invert and speed controls apply to both.
+* Tap with two fingers for a right click or three fingers for a middle click.
+* Swipe with two fingers to scroll vertically or horizontally.
+* Swipe with three fingers up or down to run the action configured under **User actions**.
+
+The double-tap and right-hold switches are enabled by default. Physical mouse buttons and the onscreen mouse buttons remain available for dragging and clicking. The extra keys bar also supports mouse buttons and wheel directions, as described in [wiki.md](./wiki.md).
+
+Pointer preferences also include stylus mouse mode, stylus click overrides, the mouse-button overlay, pointer capture, captured-pointer rotation and speed, and touchpad scaling. Configure three-finger swipes, volume buttons, Back, media keys, and notification actions under **User actions**. The extra keys bar and its swipe-up key popups can be customized under **Extra keys**.
 
 ## Font or scaling is too big!
 Some apps may have issues with X server regarding DPI. please see https://wiki.archlinux.org/title/HiDPI on how to override application-specific DPI or scaling.

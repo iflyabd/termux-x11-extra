@@ -10,7 +10,7 @@ on:
       release_tag:
         description: 'New tag for the prerelease'
         type: string
-        default: '1.03.01-extra-pointer-gestures-2'
+        default: '1.03.01-extra-pointer-gestures-3'
   push:
     branches:
       - master
@@ -142,7 +142,7 @@ jobs:
         distribution: 'temurin'
         java-version: '17'
     - name: Build release APKs
-      run: ./gradlew assembleRelease -PuseRepositoryReleaseKey
+      run: ./gradlew testReleaseUnitTest assembleRelease -PuseRepositoryReleaseKey
     - name: Publish GitHub prerelease
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -160,4 +160,4 @@ jobs:
         gh release create "$RELEASE_TAG" "${apks[@]}" \
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
           --title "Termux X11 Extra $RELEASE_TAG" --prerelease \
-          --notes "Fixes double-tap positioning, preferences opening, and hold-to-scroll interaction. Signed with the repository's untrusted test key."
+          --notes "Unifies double-tap and drag handling with right-click holds and hold-to-scroll. Signed with the repository's untrusted test key."
